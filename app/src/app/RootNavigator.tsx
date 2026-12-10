@@ -1,4 +1,5 @@
 import { View, StyleSheet } from 'react-native';
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationContainer, StackActions, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -17,6 +18,7 @@ import DashboardScreen from '@/features/admin/dashboard/DashboardScreen';
 import EditTimetableScreen from '@/features/admin/timetable/EditTimetableScreen';
 import AnnouncementListScreen from '@/features/admin/announcements/AnnouncementListScreen';
 import AnnouncementFormScreen from '@/features/admin/announcements/AnnouncementFormScreen';
+import UmrahNavigator, { type UmrahStackParamList } from '@/features/umrah/UmrahNavigator';
 
 // The admin flow now lives INSIDE the Settings tab as its own nested stack,
 // rather than as a sibling of the tab bar at the root. This is what keeps
@@ -62,12 +64,13 @@ function SettingsStackNavigator() {
 export type PublicTabParamList = {
   Home: undefined;
   Announcements: undefined;
+  Umrah: NavigatorScreenParams<UmrahStackParamList> | undefined;
   Settings: NavigatorScreenParams<SettingsStackParamList> | undefined;
 };
 
 const Tab = createBottomTabNavigator<PublicTabParamList>();
 
-const TAB_ICONS: Record<keyof PublicTabParamList, { active: IconName; inactive: IconName }> = {
+const TAB_ICONS: Record<Exclude<keyof PublicTabParamList, 'Umrah'>, { active: IconName; inactive: IconName }> = {
   Home: { active: 'home-variant', inactive: 'home-variant-outline' },
   Announcements: { active: 'bullhorn', inactive: 'bullhorn-outline' },
   Settings: { active: 'cog', inactive: 'cog-outline' },
@@ -77,7 +80,11 @@ const TAB_ICONS: Record<keyof PublicTabParamList, { active: IconName; inactive: 
 function TabIcon({ name, focused, color }: { name: keyof PublicTabParamList; focused: boolean; color: string }) {
   return (
     <View style={[tabStyles.pill, focused && tabStyles.pillActive]}>
-      <Icon name={focused ? TAB_ICONS[name].active : TAB_ICONS[name].inactive} size={22} color={color} />
+      {name === 'Umrah' ? (
+        <FontAwesome5 name="kaaba" size={18} color={color} />
+      ) : (
+        <Icon name={focused ? TAB_ICONS[name].active : TAB_ICONS[name].inactive} size={22} color={color} />
+      )}
     </View>
   );
 }
@@ -114,6 +121,7 @@ function PublicTabs() {
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Announcements" component={AnnouncementsScreen} options={{ tabBarLabel: 'Updates' }} />
+      <Tab.Screen name="Umrah" component={UmrahNavigator} />
       <Tab.Screen
         name="Settings"
         component={SettingsStackNavigator}

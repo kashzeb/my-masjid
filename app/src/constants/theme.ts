@@ -111,6 +111,8 @@ export const theme = {
     semibold: 'Manrope_600SemiBold',
     bold: 'Manrope_700Bold',
     extrabold: 'Manrope_800ExtraBold',
+    // Amiri: a classic Naskh face for Qur'anic text and du'as.
+    arabic: 'Amiri_400Regular',
   },
   radius: {
     sm: 10,

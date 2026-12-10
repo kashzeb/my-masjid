@@ -48,7 +48,7 @@ export default function AnnouncementListScreen({ navigation }: Props) {
   const loading = status === 'idle' || status === 'loading';
 
   return (
-    <ScreenContainer>
+    <ScreenContainer edgesTop={false}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.headerRow}>
           <View style={styles.headerText}>

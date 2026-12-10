@@ -12,6 +12,7 @@ import {
   Manrope_700Bold,
   Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
+import { Amiri_400Regular } from '@expo-google-fonts/amiri';
 import RootNavigator from './RootNavigator';
 import ToastHost from '@/components/ToastHost';
 import SplashOverlay from '@/components/SplashOverlay';
@@ -46,6 +47,7 @@ function App() {
     Manrope_600SemiBold,
     Manrope_700Bold,
     Manrope_800ExtraBold,
+    Amiri_400Regular,
   });
   const ready = fontsLoaded || !!fontError;
   const hideIntro = useCallback(() => setShowIntro(false), []);

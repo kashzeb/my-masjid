@@ -5,15 +5,17 @@ import { theme } from '@/constants/theme';
 interface ScreenContainerProps {
   children: React.ReactNode;
   style?: ViewStyle;
+  /**
+   * Pad for the status bar. Leave on for screens without a navigation header;
+   * turn off for screens shown under a stack header, which already handles it
+   * (otherwise there's a double gap under the header).
+   */
+  edgesTop?: boolean;
 }
 
-// Fixes the status-bar-overlap issue: every screen should sit inside this
-// rather than a plain View, so content never renders under the OS status
-// bar (clock, battery, etc). Only pads the top edge — bottom is handled by
-// the tab bar itself now that it's flush with the screen (not floating).
-export default function ScreenContainer({ children, style }: ScreenContainerProps) {
+export default function ScreenContainer({ children, style, edgesTop = true }: ScreenContainerProps) {
   return (
-    <SafeAreaView edges={['top']} style={[styles.container, style]}>
+    <SafeAreaView edges={edgesTop ? ['top'] : []} style={[styles.container, style]}>
       {children}
     </SafeAreaView>
   );

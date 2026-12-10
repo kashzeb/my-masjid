@@ -27,7 +27,7 @@ export default function DashboardScreen({ navigation }: Props) {
   const nextEvent = timetable && masjid ? getNextEvent(timetable, masjid.timezone, getMasjidToday(masjid.timezone)) : null;
 
   return (
-    <ScreenContainer>
+    <ScreenContainer edgesTop={false}>
       <ScrollView contentContainerStyle={styles.content}>
         <AdminHeader email={user?.email ?? 'Unknown'} onLogout={handleLogout} />
 

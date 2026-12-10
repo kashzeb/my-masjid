@@ -64,7 +64,7 @@ export default function LoginScreen({ navigation }: Props) {
   const title = masjid ? `${masjid.name} Admin` : 'Masjid Admin';
 
   return (
-    <ScreenContainer>
+    <ScreenContainer edgesTop={false}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

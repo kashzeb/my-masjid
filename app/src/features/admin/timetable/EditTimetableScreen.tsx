@@ -67,14 +67,14 @@ export default function EditTimetableScreen({ navigation }: Props) {
 
   if (!timetable) {
     return (
-      <ScreenContainer style={styles.centered}>
+      <ScreenContainer edgesTop={false} style={styles.centered}>
         <Text style={styles.note}>Loading current timings...</Text>
       </ScreenContainer>
     );
   }
 
   return (
-    <ScreenContainer>
+    <ScreenContainer edgesTop={false}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

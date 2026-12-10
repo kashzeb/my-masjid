@@ -57,7 +57,7 @@ export default function AnnouncementFormScreen({ route, navigation }: Props) {
   };
 
   return (
-    <ScreenContainer>
+    <ScreenContainer edgesTop={false}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
