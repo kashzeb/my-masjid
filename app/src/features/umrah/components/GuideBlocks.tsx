@@ -8,6 +8,7 @@ import { theme } from '@/constants/theme';
 import { useUmrahStore } from '@/store/umrahStore';
 import { tapHaptic } from '@/utils/haptics';
 import DuaCard from './DuaCard';
+import MatafDiagram from './MatafDiagram';
 import type { Block } from '../content/types';
 import type { UmrahStackParamList } from '../UmrahNavigator';
 
@@ -160,6 +161,8 @@ export default function GuideBlock({ block }: { block: Block }) {
       return <Checklist id={block.id} title={block.title} items={block.items} />;
     case 'tracker':
       return <TrackerLauncher kind={block.kind} />;
+    case 'mataf':
+      return <MatafDiagram />;
   }
 }
 

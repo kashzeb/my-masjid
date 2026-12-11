@@ -320,6 +320,7 @@ export const SECTIONS: Section[] = [
         text: "Tawaf is walking around the Ka'bah seven times, counter-clockwise. It is a pillar of Umrah. The Prophet ﷺ described it as being like prayer, except that speaking is allowed.",
       },
       { type: 'tracker', kind: 'tawaf' },
+      { type: 'mataf' },
       { type: 'h', text: 'Conditions of a valid Tawaf' },
       {
         type: 'bullets',

@@ -23,7 +23,8 @@ export type Block =
   | { type: 'table'; rows: { label: string; value: string }[] }
   | { type: 'compare'; headers: [string, string]; rows: { label: string; a: string; b: string }[] }
   | { type: 'checklist'; id: string; title?: string; items: string[] }
-  | { type: 'tracker'; kind: 'tawaf' | 'sai' };
+  | { type: 'tracker'; kind: 'tawaf' | 'sai' }
+  | { type: 'mataf' };
 
 export type SectionGroup = 'prepare' | 'rites' | 'help' | 'reference';
 

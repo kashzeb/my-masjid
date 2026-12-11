@@ -9,8 +9,10 @@ import ScreenContainer from '@/components/ScreenContainer';
 import Dialog from '@/components/Dialog';
 import { theme } from '@/constants/theme';
 import { useUmrahStore } from '@/store/umrahStore';
-import { successHaptic, tapHaptic } from '@/utils/haptics';
+import { showToast } from '@/store/toastStore';
+import { successHaptic, tapHaptic, milestoneHaptic, errorHaptic } from '@/utils/haptics';
 import DuaCard from './components/DuaCard';
+import MatafDiagram from './components/MatafDiagram';
 import type { DuaId } from './content/types';
 import type { UmrahStackParamList } from './UmrahNavigator';
 
@@ -23,6 +25,9 @@ const RADIUS = (RING - STROKE) / 2;
 const CIRC = 2 * Math.PI * RADIUS;
 const GAP = STROKE + 8; // arc gap between segments (round caps eat STROKE of it)
 const SEGMENT = CIRC / TOTAL - GAP;
+// A real round or lap takes minutes, so a second tap this soon is almost
+// certainly a bump in the crowd - ignore it rather than over-count.
+const DOUBLE_TAP_GUARD_MS = 2000;
 
 /** What to show for the round/lap you are about to walk. */
 function describe(kind: 'tawaf' | 'sai', count: number): { headline: string; detail: string } {
@@ -38,7 +43,7 @@ function describe(kind: 'tawaf' | 'sai', count: number): { headline: string; det
       detail:
         current <= 3
           ? 'Raml (men): walk briskly with short steps, if the crowd allows. Start at the Black Stone line.'
-          : 'Walk normally. Make any du\'a or dhikr, in any language.',
+          : "Walk normally. Make any du'a or dhikr, in any language.",
     };
   }
   const toMarwah = current % 2 === 1;
@@ -46,6 +51,26 @@ function describe(kind: 'tawaf' | 'sai', count: number): { headline: string; det
     headline: `Lap ${current}: ${toMarwah ? 'Safa → Marwah' : 'Marwah → Safa'}`,
     detail: `Face the Ka'bah on ${toMarwah ? 'Safa' : 'Marwah'}: takbir, dhikr and du'a ×3. Men jog between the green lights.`,
   };
+}
+
+/**
+ * Keeps the screen on while the counter is open, so it doesn't lock mid-Tawaf.
+ * Loaded lazily and guarded: an older build without the native module simply
+ * skips it instead of crashing.
+ */
+function useKeepScreenOn() {
+  useEffect(() => {
+    let keepAwake: typeof import('expo-keep-awake') | null = null;
+    try {
+      keepAwake = require('expo-keep-awake');
+      keepAwake?.activateKeepAwakeAsync('umrah-counter').catch(() => {});
+    } catch {
+      keepAwake = null;
+    }
+    return () => {
+      keepAwake?.deactivateKeepAwake('umrah-counter').catch(() => {});
+    };
+  }, []);
 }
 
 export default function UmrahTrackerScreen({ route, navigation }: Props) {
@@ -56,10 +81,14 @@ export default function UmrahTrackerScreen({ route, navigation }: Props) {
   const toggleRite = useUmrahStore((s) => s.toggleRite);
   const [confirmReset, setConfirmReset] = useState(false);
   const bump = useRef(new Animated.Value(1)).current;
+  const lastTap = useRef(0);
+
+  useKeepScreenOn();
 
   const rite = kind === 'tawaf' ? 2 : 4;
   const done = count >= TOTAL;
   const unit = kind === 'tawaf' ? 'round' : 'lap';
+  const Unit = kind === 'tawaf' ? 'Round' : 'Lap';
   const { headline, detail } = describe(kind, count);
 
   useLayoutEffect(() => {
@@ -74,9 +103,19 @@ export default function UmrahTrackerScreen({ route, navigation }: Props) {
 
   const increment = () => {
     if (done) return;
+    const now = Date.now();
+    if (now - lastTap.current < DOUBLE_TAP_GUARD_MS) {
+      errorHaptic();
+      showToast('Ignored a quick second tap. Use Undo if needed.', 'default');
+      return;
+    }
+    lastTap.current = now;
+
     const nextCount = count + 1;
     setCount(kind, nextCount);
-    successHaptic();
+    // Feelable milestones: end of Raml (Tawaf round 3) and the final round/lap.
+    if (nextCount === TOTAL || (kind === 'tawaf' && nextCount === 3)) milestoneHaptic();
+    else successHaptic();
     if (nextCount === TOTAL && !completedRites.includes(rite)) toggleRite(rite);
   };
 
@@ -87,54 +126,70 @@ export default function UmrahTrackerScreen({ route, navigation }: Props) {
         ? ['safa', 'safaDhikr', 'greenLights']
         : ['safaDhikr', 'greenLights'];
 
+  const ring = (
+    <View style={styles.ringWrap}>
+      <Svg width={RING} height={RING}>
+        {Array.from({ length: TOTAL }).map((_, i) => (
+          <Circle
+            key={i}
+            cx={RING / 2}
+            cy={RING / 2}
+            r={RADIUS}
+            fill="none"
+            stroke={i < count ? (done ? theme.colors.goldBright : theme.colors.prayer) : theme.colors.surfaceSunken}
+            strokeWidth={STROKE}
+            strokeLinecap="round"
+            strokeDasharray={`${SEGMENT} ${CIRC - SEGMENT}`}
+            strokeDashoffset={-(i * (SEGMENT + GAP)) + GAP / 2}
+            transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
+          />
+        ))}
+      </Svg>
+      <View style={styles.ringCenter} pointerEvents="none">
+        {done ? (
+          <Icon name="check-bold" size={64} color={theme.colors.accentGold} />
+        ) : (
+          <Animated.Text style={[styles.count, { transform: [{ scale: bump }] }]}>{count}</Animated.Text>
+        )}
+        <Text style={styles.countLabel}>{done ? 'all 7 done' : `of 7 ${unit}s`}</Text>
+      </View>
+    </View>
+  );
+
   return (
     <ScreenContainer edgesTop={false}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.ringWrap}>
-          <Svg width={RING} height={RING}>
-            {Array.from({ length: TOTAL }).map((_, i) => (
-              <Circle
-                key={i}
-                cx={RING / 2}
-                cy={RING / 2}
-                r={RADIUS}
-                fill="none"
-                stroke={i < count ? (done ? theme.colors.goldBright : theme.colors.prayer) : theme.colors.surfaceSunken}
-                strokeWidth={STROKE}
-                strokeLinecap="round"
-                strokeDasharray={`${SEGMENT} ${CIRC - SEGMENT}`}
-                strokeDashoffset={-(i * (SEGMENT + GAP)) + GAP / 2}
-                transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
-              />
-            ))}
-          </Svg>
-          <View style={styles.ringCenter} pointerEvents="none">
-            {done ? (
-              <Icon name="check-bold" size={64} color={theme.colors.accentGold} />
-            ) : (
-              <Animated.Text style={[styles.count, { transform: [{ scale: bump }] }]}>{count}</Animated.Text>
-            )}
-            <Text style={styles.countLabel}>{done ? 'all 7 done' : `of 7 ${unit}s`}</Text>
-          </View>
-        </View>
-
-        <Text style={styles.headline}>{headline}</Text>
-        <Text style={styles.detail}>{detail}</Text>
-
         {done ? (
-          <PressableScale
-            style={[styles.bigButton, styles.bigButtonNext]}
-            onPress={() => navigation.navigate('UmrahSection', { sectionId: kind === 'tawaf' ? 'prayer-zamzam' : 'halq' })}
-          >
-            <Text style={styles.bigButtonText}>{kind === 'tawaf' ? "Next: Two rak'ahs & Zamzam" : 'Next: Halq or Taqsir'}</Text>
-            <Icon name="arrow-right" size={22} color="#FFFFFF" />
-          </PressableScale>
+          <View style={styles.tapZone}>
+            {ring}
+            <Text style={styles.headline}>{headline}</Text>
+            <Text style={styles.detail}>{detail}</Text>
+            <PressableScale
+              style={[styles.bigButton, styles.bigButtonNext]}
+              onPress={() => navigation.navigate('UmrahSection', { sectionId: kind === 'tawaf' ? 'prayer-zamzam' : 'halq' })}
+            >
+              <Text style={styles.bigButtonText}>{kind === 'tawaf' ? "Next: Two rak'ahs & Zamzam" : 'Next: Halq or Taqsir'}</Text>
+              <Icon name="arrow-right" size={22} color="#FFFFFF" />
+            </PressableScale>
+          </View>
         ) : (
-          <PressableScale haptic={false} style={[styles.bigButton, theme.shadow.md]} onPress={increment}>
-            <Icon name="check-bold" size={24} color="#FFFFFF" />
-            <Text style={styles.bigButtonText}>
-              {unit === 'round' ? 'Round' : 'Lap'} {count + 1} complete
-            </Text>
+          // The whole upper area counts a tap: no aiming needed in a moving crowd.
+          <PressableScale
+            haptic={false}
+            onPress={increment}
+            style={[styles.tapZone, styles.tapZoneActive]}
+            accessibilityRole="button"
+            accessibilityLabel={`${Unit} ${count + 1} complete. Tap to count.`}
+          >
+            {ring}
+            <Text style={styles.headline}>{headline}</Text>
+            <Text style={styles.detail}>{detail}</Text>
+            <View style={[styles.bigButton, theme.shadow.md]}>
+              <Icon name="gesture-tap" size={26} color="#FFFFFF" />
+              <Text style={styles.bigButtonText}>
+                Tap to count {unit} {count + 1}
+              </Text>
+            </View>
           </PressableScale>
         )}
 
@@ -144,6 +199,7 @@ export default function UmrahTrackerScreen({ route, navigation }: Props) {
             disabled={count === 0}
             onPress={() => {
               tapHaptic();
+              lastTap.current = 0;
               setCount(kind, count - 1);
             }}
           >
@@ -162,8 +218,13 @@ export default function UmrahTrackerScreen({ route, navigation }: Props) {
 
         <View style={styles.hint}>
           <Icon name="information-outline" size={18} color={theme.colors.accentGold} />
-          <Text style={styles.hintText}>Unsure of the count? Go with the lower number you're certain of.</Text>
+          <Text style={styles.hintText}>
+            Unsure of the count? Go with the lower number you're certain of.
+            {kind === 'tawaf' ? ' You will feel a strong buzz after round 3 (end of Raml) and round 7.' : ' You will feel a strong buzz after lap 7.'}
+          </Text>
         </View>
+
+        {kind === 'tawaf' && <MatafDiagram compact />}
 
         <Text style={styles.sectionLabel}>{kind === 'tawaf' ? "DU'AS FOR TAWAF" : "DU'AS FOR SA'I"}</Text>
         {duas.map((id) => (
@@ -182,6 +243,7 @@ export default function UmrahTrackerScreen({ route, navigation }: Props) {
             variant: 'danger',
             onPress: () => {
               setConfirmReset(false);
+              lastTap.current = 0;
               setCount(kind, 0);
             },
           },
@@ -193,7 +255,9 @@ export default function UmrahTrackerScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   content: { padding: theme.spacing.md, paddingBottom: theme.spacing.xxl * 2, alignItems: 'stretch' },
-  ringWrap: { alignSelf: 'center', width: RING, height: RING, marginTop: theme.spacing.md },
+  tapZone: { borderRadius: 28, padding: theme.spacing.md, paddingTop: theme.spacing.lg },
+  tapZoneActive: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
+  ringWrap: { alignSelf: 'center', width: RING, height: RING },
   ringCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   count: {
     fontFamily: theme.font.extrabold,
@@ -212,11 +276,12 @@ const styles = StyleSheet.create({
     gap: 10,
     backgroundColor: theme.colors.prayerDark,
     borderRadius: 22,
-    minHeight: 76,
-    marginTop: theme.spacing.xl,
+    minHeight: 72,
+    paddingHorizontal: theme.spacing.md,
+    marginTop: theme.spacing.lg,
   },
   bigButtonNext: { backgroundColor: theme.colors.prayerDeep },
-  bigButtonText: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
+  bigButtonText: { fontSize: 18, fontWeight: '800', color: '#FFFFFF', flexShrink: 1 },
   secondaryRow: { flexDirection: 'row', gap: 10, marginTop: theme.spacing.sm3 },
   secondaryButton: {
     flex: 1,
@@ -232,7 +297,7 @@ const styles = StyleSheet.create({
   },
   secondaryDisabled: { opacity: 0.4 },
   secondaryText: { fontSize: theme.typography.body, fontWeight: '700', color: theme.colors.textPrimary },
-  hint: { flexDirection: 'row', gap: 8, backgroundColor: theme.colors.goldSubtle, borderRadius: theme.radius.control, padding: 12, marginTop: theme.spacing.md },
+  hint: { flexDirection: 'row', gap: 8, backgroundColor: theme.colors.goldSubtle, borderRadius: theme.radius.control, padding: 12, marginTop: theme.spacing.md, marginBottom: theme.spacing.sm },
   hintText: { flex: 1, fontSize: theme.typography.label, color: theme.colors.textPrimary, lineHeight: 19 },
   sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1, color: theme.colors.textTertiary, marginTop: theme.spacing.xl, marginBottom: 2, paddingHorizontal: 4 },
 });
